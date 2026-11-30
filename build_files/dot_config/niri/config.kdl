@@ -288,7 +288,6 @@ layout {
 spawn-at-startup "lxpolkit"
 spawn-at-startup "blueman-applet"
 spawn-at-startup "amixer" "sset" "Speaker" "unmute"
-spawn-at-startup "musicbg"
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
 
@@ -396,7 +395,7 @@ binds {
     //Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
     Mod+D { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
 
-    Mod+B hotkey-overlay-title="Run an Application: chrome" { spawn "chrome"; }
+    Mod+B hotkey-overlay-title="Run an Application: chrome" { spawn "flatpak" "run" "com.google.Chrome"; }
     Mod+N hotkey-overlay-title="Run an Application: nautilus" { spawn "nautilus"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
@@ -661,7 +660,6 @@ binds {
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
     Mod+Shift+E { quit; }
-    Mod+Ctrl+B { spawn "musicbg";}
     Mod+Shift+BackSpace {
     spawn "dms" "ipc" "call" "powermenu" "toggle"
 }    
