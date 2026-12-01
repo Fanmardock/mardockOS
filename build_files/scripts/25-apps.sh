@@ -1,0 +1,123 @@
+#!/bin/bash
+set -euo pipefail
+
+## ==========================================
+## APPLICAZIONI APPIMAGE (suite Craft + asyar)
+## ==========================================
+# Le AppImage vivono in /usr/lib/mardock/appimages (immutabile, come il resto
+# di /usr). Il download avviene durante la build e ogni file viene verificato
+# con lo sha256 codificato nel manifest: niente binari grossi nel repo git.
+#
+# Nota: essendo in /usr, l'auto-aggiornamento in-place delle AppImage non puo'
+# scrivere il file. Per aggiornare basta pubblicare una nuova immagine (il
+# manifest e' la fonte di verita'). La suite Craft installata dal launcher
+# finisce comunque in ~/Applications, che resta scrivibile.
+
+APPIMAGE_DIR=/usr/lib/mardock/appimages
+APPIMAGE_MANIFEST=/ctx/appimages/manifest.tsv
+ICON_DIR=/usr/share/icons/hicolor/128x128/apps
+DESKTOP_DIR=/usr/share/applications
+
+mkdir -p "$APPIMAGE_DIR" "$ICON_DIR" "$DESKTOP_DIR"
+
+fetch_verified() {
+    local url="$1" out="$2" sha="$3"
+    if [ -f "$out" ] && printf '%s  %s\n' "$sha" "$out" | sha256sum -c - >/dev/null 2>&1; then
+        return 0
+    fi
+    curl -fL --retry 3 --retry-delay 2 -o "$out.part" "$url"
+    printf '%s  %s\n' "$sha" "$out.part" | sha256sum -c -
+    mv "$out.part" "$out"
+}
+
+write_desktop_entry() {
+    local id="$1" name="$2" categories="$3" comment="$4" args="$5" wmclass="$6" mime="$7"
+    local exec_path="$APPIMAGE_DIR/$id.AppImage"
+    {
+        echo "[Desktop Entry]"
+        echo "Type=Application"
+        echo "Name=$name"
+        echo "Comment=$comment"
+        echo "Exec=\"$exec_path\" $args"
+        echo "Icon=$id"
+        echo "Terminal=false"
+        echo "Categories=$categories"
+        [ -n "$wmclass" ] && echo "StartupWMClass=$wmclass"
+        [ -n "$mime" ] && echo "MimeType=$mime"
+        echo "X-Mardock-AppImage=true"
+    } > "$DESKTOP_DIR/$id.desktop"
+    chmod 0644 "$DESKTOP_DIR/$id.desktop"
+}
+
+while IFS=$'\t' read -r id name url sha categories comment args wmclass mime; do
+    case "$id" in
+        ''|'#'*) continue ;;
+    esac
+    echo "===> AppImage: $name ($id)"
+    fetch_verified "$url" "$APPIMAGE_DIR/$id.AppImage" "$sha"
+    chmod 0755 "$APPIMAGE_DIR/$id.AppImage"
+    write_desktop_entry "$id" "$name" "$categories" "$comment" "$args" "$wmclass" "$mime"
+    if [ -f "/ctx/appimages/icons/$id.png" ]; then
+        install -m 0644 "/ctx/appimages/icons/$id.png" "$ICON_DIR/$id.png"
+    fi
+done < "$APPIMAGE_MANIFEST"
+
+## ==========================================
+## STRUMENTI CLI (binari upstream, versioni pinnate)
+## ==========================================
+# Sono installati in /usr/bin perche' servono a tutti gli utenti. Gli
+# aggiornamenti automatici in-place non possono scrivere /usr: si aggiornano
+# ricostruendo l'immagine.
+
+install_tarball_bin() {
+    local url="$1" sha="$2" member="$3" dest="$4"
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fL --retry 3 --retry-delay 2 -o "$tmp/pkg.tar.gz" "$url"
+    printf '%s  %s\n' "$sha" "$tmp/pkg.tar.gz" | sha256sum -c -
+    tar -xzf "$tmp/pkg.tar.gz" -C "$tmp" "$member"
+    install -m 0755 "$tmp/$member" "$dest"
+    rm -rf "$tmp"
+}
+
+echo "===> CLI: gh"
+install_tarball_bin \
+    "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz" \
+    "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033" \
+    "gh_2.106.0_linux_amd64/bin/gh" \
+    "/usr/bin/gh"
+
+echo "===> CLI: zoxide"
+install_tarball_bin \
+    "https://github.com/ajeetdsouza/zoxide/releases/download/v0.10.0/zoxide-0.10.0-x86_64-unknown-linux-musl.tar.gz" \
+    "2d93385b99f3e82cf2701609a1bffcad863fbeb75aa3fe7eb6be4d29be68b1ae" \
+    "zoxide" \
+    "/usr/bin/zoxide"
+
+echo "===> CLI: uv"
+install_tarball_bin \
+    "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-x86_64-unknown-linux-gnu.tar.gz" \
+    "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f" \
+    "uv-x86_64-unknown-linux-gnu/uv" \
+    "/usr/bin/uv"
+ln -sf uv /usr/bin/uvx
+
+echo "===> CLI: superfile (spf)"
+install_tarball_bin \
+    "https://github.com/yorukot/superfile/releases/download/v1.6.0/superfile-linux-v1.6.0-amd64.tar.gz" \
+    "d45b0e95072629a6aa7983a84eedca9cd7a98861e67ef91be1415496e3dda309" \
+    "./dist/superfile-linux-v1.6.0-amd64/spf" \
+    "/usr/bin/spf"
+
+echo "===> CLI: kubectl"
+tmpk="$(mktemp)"
+curl -fL --retry 3 --retry-delay 2 -o "$tmpk" \
+    "https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl"
+printf '%s  %s\n' \
+    "c04487523e7aa7d1493f7808174c899db93d7a9cf57531420cd76b9bd415f8f4" "$tmpk" | sha256sum -c -
+install -m 0755 "$tmpk" /usr/bin/kubectl
+rm -f "$tmpk"
+
+# Aggiorna cache icone/desktop database (best-effort)
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+update-desktop-database /usr/share/applications 2>/dev/null || true

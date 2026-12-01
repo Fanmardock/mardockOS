@@ -262,3 +262,39 @@ These are images derived from this template (or similar enough to this template)
 - [Homer](https://github.com/bketelsen/homer/)
 - [Amy OS](https://github.com/astrovm/amyos)
 - [VeneOS](https://github.com/Venefilyn/veneos)
+
+## mardockOS: cosa replica questa immagine
+
+Questa immagine ricostruisce il sistema RakuOS di riferimento (utente `mardock`)
+il più fedelmente possibile: applicazioni installate, strumenti CLI e relative
+configurazioni.
+
+### Applicazioni
+- **AppImage** (`build_files/appimages/manifest.tsv`, installate in
+  `/usr/lib/mardock/appimages` con voce desktop e icona):
+  ArtCraft Launcher, SolidCraft, asyar, CADCraft, PdfCraft, PhotoCraft.
+  Le versioni sono pinnate e verificate via sha256 durante la build.
+- **Flatpak** (provisioning al primo avvio): BambuStudio, Flatseal, Chrome,
+  Bottles, Komikku, Podman Desktop, Epson Scan 2, Loupe. Sono inclusi anche
+  gli override flatpak globali e di Bottles.
+- **RPM/overlay**: lact, ProtonPlus, mpv-mpris, gimp, steam, opera-stable,
+  qbittorrent, direnv, dux-files, tesseract, pass, memtester, qt5-qtbase,
+  python3-pygame/numpy/sounddevice, docker-ce-cli + containerd + buildx +
+  compose, Docker Desktop, MEGAcmd, driver Epson ESC/P2.
+
+### Strumenti CLI
+`gh`, `zoxide`, `uv`/`uvx`, `superfile` (`spf`), `kubectl`, `mega-cmd`.
+
+### Configurazioni
+Tutte le configurazioni "pulite" (senza log, cache, cronologia file recenti o
+segreti) sono in `build_files/dot_config` e `build_files/dot_home` e vengono
+copiate in `/etc/skel`; il servizio `dotfiles-setup` le porta nell'home al primo
+login. Include niri/DMS, kitty, ghostty, fish, GTK/Qt, mpv, btop, cava,
+qBittorrent, superfile, Code, temi e font Inter Variable.
+
+### Volutamente esclusi
+- JDK e SDK/toolchain di linguaggio (Java, Rust, .NET, ecc.): installabili a
+  parte.
+- Stack AI personale (Unsloth) e installer utente di Claude/opencode: vanno
+  installati nell'home perché si auto-aggiornano.
+- Profili browser, cronologia, cache, log, token e credenziali.

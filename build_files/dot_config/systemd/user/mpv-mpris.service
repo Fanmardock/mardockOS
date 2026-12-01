@@ -1,0 +1,11 @@
+[Unit]
+Description=mpv MPRIS bridge (espone mpv a DMS/MediaPlayer2)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/libexec/mardock/mpv_mpris.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

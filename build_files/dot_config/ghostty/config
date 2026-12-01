@@ -1,11 +1,12 @@
 # Font Configuration
 font-size = 12
+font-family = "JetBrains Mono Nerd Font"
 
 # Window Configuration
 window-decoration = false
 window-padding-x = 12
 window-padding-y = 12
-background-opacity = 1.0
+background-opacity = 0.7
 background-blur-radius = 32
 
 # Cursor Configuration
@@ -47,3 +48,6 @@ gtk-single-instance = true
 
 # Dank color generation
 theme = dankcolors
+
+command = /bin/fish
+shell-integration = fish

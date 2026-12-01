@@ -1,0 +1,4 @@
+# This file contains fish universal variable definitions.
+# VERSION: 3.0
+SETUVAR TERMINAL:kitty
+SETUVAR __fish_initialized:4300

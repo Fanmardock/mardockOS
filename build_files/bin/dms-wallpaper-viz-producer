@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# dms-wallpaper-viz-producer: stream cava spectrum into a flat "levels" file.
+set -euo pipefail
+LEVELS="${DMS_VIZ_LEVELS:-/tmp/dms_wallpaper_viz_levels}"
+CONF="${DMS_VIZ_CONF:-/tmp/dms_wallpaper_viz.cava}"
+
+cat > "$CONF" <<'EOF'
+[output]
+method = raw
+raw_target = /dev/stdout
+data_format = ascii
+[input]
+format = s16le
+rate = 48000
+channels = 2
+[drawing]
+bars = 32
+framerate = 60
+scale = log
+sensitivity = 100
+show_mouse = false
+EOF
+
+# Idempotent: if a producer for this conf is already running, exit quietly.
+if pgrep -f "dms-wallpaper-viz-producer" >/dev/null 2>&1; then
+  # don't count ourselves
+  pids=$(pgrep -f "cava -p /tmp/dms_wallpaper_viz.cava" || true)
+  if [ -n "$pids" ]; then exit 0; fi
+fi
+
+echo "" > "$LEVELS"
+# cava prints one line per frame: "v1 v2 ... vN" (ascii). Keep only the last line.
+cava -p "$CONF" < /dev/null 2>/dev/null | while IFS= read -r line; do
+  [ -n "$line" ] && printf '%s\n' "$line" > "$LEVELS"
+done

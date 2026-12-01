@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "workspace": {
+    "collapsedGroups": [],
+    "docking": {
+      "hidden": [],
+      "layout": {
+        "floating": [],
+        "root": {
+          "Split": {
+            "axis": "Horizontal",
+            "first": {
+              "Tabs": {
+                "active": 0,
+                "panels": [
+                  "toolSets"
+                ]
+              }
+            },
+            "second": {
+              "Split": {
+                "axis": "Horizontal",
+                "first": {
+                  "Tabs": {
+                    "active": 0,
+                    "panels": [
+                      "canvas"
+                    ]
+                  }
+                },
+                "second": {
+                  "Stack": {
+                    "entries": [
+                      {
+                        "height": 280.0,
+                        "open": true,
+                        "panel": "layers"
+                      },
+                      {
+                        "height": null,
+                        "open": true,
+                        "panel": "properties"
+                      }
+                    ]
+                  }
+                },
+                "size": {
+                  "FixedSecond": 300.0
+                }
+              }
+            },
+            "size": {
+              "FixedFirst": 220.0
+            }
+          }
+        }
+      }
+    },
+    "historyLines": 3,
+    "inWindowMenu": true,
+    "propertiesAll": true,
+    "showCommandLine": true,
+    "showFileTabs": true,
+    "showLayerList": false,
+    "showPalettes": true,
+    "showStatusBar": true,
+    "showToolbar": true,
+    "showToolsets": true,
+    "showUcsIcon": true,
+    "showViewcube": true,
+    "toolsetTab": "Drafting"
+  }
+}

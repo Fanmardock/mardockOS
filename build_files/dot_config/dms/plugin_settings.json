@@ -1,0 +1,13 @@
+{
+  "dmsThemeSync": {
+    "enabled": false,
+    "folderColorBaseThemeDark": "",
+    "folderColorBaseThemeLight": "",
+    "folderColorBaseTheme": ""
+  },
+  "audioFx": {
+    "enabled": true,
+    "sideInset": 0,
+    "depth": 124
+  }
+}

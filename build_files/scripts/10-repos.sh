@@ -22,3 +22,23 @@ curl --output-dir "/etc/yum.repos.d/" \
 
 curl -Lo /etc/yum.repos.d/nautilus-open-any-terminal.repo \
   https://copr.fedorainfracloud.org/coprs/monkeygold/nautilus-open-any-terminal/repo/fedora-${FEDORA_VERSION}/monkeygold-nautilus-open-any-terminal-fedora-${FEDORA_VERSION}.repo
+
+# Docker CE: serve per docker-ce-cli / containerd.io / buildx / compose plugin.
+if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
+    curl -fsSL https://download.docker.com/linux/fedora/docker-ce.repo \
+        -o /etc/yum.repos.d/docker-ce.repo
+fi
+
+# Opera (opera-stable).
+if [ ! -f /etc/yum.repos.d/opera.repo ]; then
+    rpm --import https://rpm.opera.com/rpmrepo.key
+    cat > /etc/yum.repos.d/opera.repo << 'EOF'
+[opera]
+name=Opera packages
+type=rpm-md
+baseurl=https://rpm.opera.com/rpm
+gpgcheck=1
+gpgkey=https://rpm.opera.com/rpmrepo.key
+enabled=1
+EOF
+fi

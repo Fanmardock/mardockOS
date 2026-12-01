@@ -1,0 +1,12 @@
+# AppImage catalogue for the mardockOS image.
+# Columns (tab separated):
+#   id <TAB> name <TAB> url <TAB> sha256 <TAB> categories <TAB> comment <TAB> exec_args <TAB> startup_wm_class <TAB> mime
+# The AppImage is installed as /usr/lib/mardock/appimages/<id>.AppImage, the
+# icon as /usr/share/icons/hicolor/128x128/apps/<id>.png and the desktop entry
+# as /usr/share/applications/<id>.desktop.
+artcraft-launcher	ArtCraft Launcher	https://github.com/storytold/craft-launcher/releases/download/v0.20.5/artcraft-launcher-0.20.5-linux-x86_64.AppImage	45bf253614630d0cabcceeffea94be97679be83099b967d633148707acbc4740	Utility;PackageManager;	Install, update and launch the Craft App Suite	%U	artcraft-launcher	
+solidcraft	SolidCraft	https://github.com/tangency-labs/solidcraft/releases/download/v0.49.1/solidcraft-0.49.1-linux-x86_64.AppImage	90d865f949c8f89f53ac1b1d596c61af1da95e2ba7959bddc0f843ade4bad31f	Graphics;3DGraphics;Engineering;	Parametric 3D CAD: sketch, constrain, extrude, and change a parameter to rebuild	%F	io.tangencylabs.solidcraft	application/x-solidcraft;model/step;model/iges;model/stl;model/3mf;
+asyar	asyar	https://github.com/Xoshbin/asyar/releases/download/v0.1.1/asyar_0.1.1_amd64.AppImage	0576b8e6b98347b8a7e8e7b9f0a37b71106a22c25b1f663e4cad9dc56f4993d7	Utility;	A fast, open-source launcher for macOS, Windows, and Linux.	%U	asyar	
+cadcraft	CADCraft	https://github.com/storytold/cadcraft/releases/download/v0.21.0/cadcraft-0.21.0-linux-x86_64.AppImage	ff4123478f18e5a7e9d0678c1dd9131ede72868f2bfd4201e09b89be9c5c75ee	Graphics;Engineering;VectorGraphics;	Computer-aided design and drafting	%F	ai.storyteller.cadcraft	
+pdfcraft	PdfCraft	https://github.com/storytold/pdfcraft/releases/download/v0.23.0/pdfcraft-0.23.0-linux-x86_64.AppImage	c5d3474aa214213c480deab0f611670789317b22dc308c1778037455fa68dfaa	Office;Viewer;	Reading, organizing and protecting PDFs	%F	pdfcraft	
+photocraft	PhotoCraft	https://github.com/storytold/photocraft/releases/download/v0.23.1/photocraft-0.23.1-linux-x86_64.AppImage	05747b3e527e1e0a0c1de39970361cf38c8fca7e8d3e3601ef2082fb0e6dd17f	Graphics;Photography;	Photo editing and RAW development	%F	ai.storyteller.photocraft	
