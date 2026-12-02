@@ -19,6 +19,9 @@ env:
   IMAGE_KEYWORDS: "bootc,ublue,universal-blue,rakuos"
   IMAGE_LOGO_URL: "https://avatars.githubusercontent.com/u/120078124?s=200&v=4"
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
+  # Raise API rate limits when resolving AppImage releases.
+  GITHUB_TOKEN: ${{ github.token }}
+  GH_TOKEN: ${{ github.token }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
@@ -97,6 +100,9 @@ jobs:
       - name: Build Image
         id: build_image
         uses: redhat-actions/buildah-build@v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         with:
           containerfiles: |
             ${{ matrix.containerfile }}
@@ -109,6 +115,8 @@ jobs:
             --cap-add=SYS_ADMIN
             --retry=5
             --retry-delay=5s
+            --secret
+            id=github_token,env=GITHUB_TOKEN
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0

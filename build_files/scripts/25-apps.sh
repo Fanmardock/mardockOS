@@ -36,10 +36,13 @@ resolve_github_asset() {
     else
         endpoint="https://api.github.com/repos/${repo}/releases/tags/${version}"
     fi
+    local token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+    if [ -z "$token" ] && [ -s /run/secrets/github_token ]; then
+        token="$(tr -d '\n' < /run/secrets/github_token)"
+    fi
     json="$(curl -fsSL --retry 3 --retry-delay 2 \
         -H "Accept: application/vnd.github+json" \
-        ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} \
-        ${GITHUB_TOKEN:+-H "Authorization: Bearer ${GITHUB_TOKEN}"} \
+        ${token:+-H "Authorization: Bearer ${token}"} \
         "$endpoint")"
     python3 -c '
 import json, sys, re
