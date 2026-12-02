@@ -58,3 +58,30 @@ rm -f /usr/lib/tmpfiles.d/rakuos-nix.conf || true
 rmdir /nix /var/nix /var/lib/nix 2>/dev/null || true
 
 echo "=== Configurazione systemd completata ==="
+
+# Timer di aggiornamento quotidiano dei Flatpak installati sul sistema.
+cat > /usr/lib/systemd/system/mardock-flatpak-update.service << 'UNIT'
+[Unit]
+Description=Update installed Flatpaks
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/mardock/update-flatpaks.sh
+UNIT
+
+cat > /usr/lib/systemd/system/mardock-flatpak-update.timer << 'UNIT'
+[Unit]
+Description=Run Flatpak update daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl enable mardock-flatpak-update.timer

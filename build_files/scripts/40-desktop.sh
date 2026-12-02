@@ -106,6 +106,7 @@ install -m 0755 /ctx/bin/mpv_mpris.py /usr/libexec/mardock/mpv_mpris.py
 install -m 0755 /ctx/bin/dms-wallpaper-viz-producer /usr/libexec/mardock/dms-wallpaper-viz-producer
 install -m 0755 /ctx/bin/sync-dotfiles.sh /usr/libexec/mardock/sync-dotfiles.sh
 install -m 0755 /ctx/bin/sync-flatpaks.sh /usr/libexec/mardock/sync-flatpaks.sh
+install -m 0755 /ctx/bin/update-flatpaks.sh /usr/libexec/mardock/update-flatpaks.sh
 
 # Manifesto delle configurazioni dell'immagine: usato da sync-dotfiles.sh per
 # capire quali file aggiornare senza sovrascrivere le modifiche dell'utente.

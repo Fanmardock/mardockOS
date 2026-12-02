@@ -5,13 +5,10 @@ set -euo pipefail
 ## APPLICAZIONI APPIMAGE (suite Craft + asyar)
 ## ==========================================
 # Le AppImage vivono in /usr/lib/mardock/appimages (immutabile, come il resto
-# di /usr). Il download avviene durante la build e ogni file viene verificato
-# con lo sha256 codificato nel manifest: niente binari grossi nel repo git.
-#
-# Nota: essendo in /usr, l'auto-aggiornamento in-place delle AppImage non puo'
-# scrivere il file. Per aggiornare basta pubblicare una nuova immagine (il
-# manifest e' la fonte di verita'). La suite Craft installata dal launcher
-# finisce comunque in ~/Applications, che resta scrivibile.
+# di /usr). Il download avviene durante la build. Il manifest puo' puntare a
+# version="latest" per risolvere la release stabile piu' recente a ogni build
+# (il workflow giornaliero quindi aggiorna le AppImage insieme all'immagine),
+# oppure fissare una versione con sha256.
 
 APPIMAGE_DIR=/usr/lib/mardock/appimages
 APPIMAGE_MANIFEST=/ctx/appimages/manifest.tsv
@@ -22,12 +19,43 @@ mkdir -p "$APPIMAGE_DIR" "$ICON_DIR" "$DESKTOP_DIR"
 
 fetch_verified() {
     local url="$1" out="$2" sha="$3"
-    if [ -f "$out" ] && printf '%s  %s\n' "$sha" "$out" | sha256sum -c - >/dev/null 2>&1; then
-        return 0
-    fi
     curl -fL --retry 3 --retry-delay 2 -o "$out.part" "$url"
-    printf '%s  %s\n' "$sha" "$out.part" | sha256sum -c -
+    if [ -n "$sha" ]; then
+        printf '%s  %s\n' "$sha" "$out.part" | sha256sum -c -
+    else
+        echo "===> AppImage: no sha pinned for $(basename "$out"), using downloaded file"
+    fi
     mv "$out.part" "$out"
+}
+
+resolve_github_asset() {
+    local repo="$1" version="$2" pattern="$3"
+    local endpoint json
+    if [ "$version" = "latest" ]; then
+        endpoint="https://api.github.com/repos/${repo}/releases/latest"
+    else
+        endpoint="https://api.github.com/repos/${repo}/releases/tags/${version}"
+    fi
+    json="$(curl -fsSL --retry 3 --retry-delay 2 \
+        -H "Accept: application/vnd.github+json" \
+        ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} \
+        ${GITHUB_TOKEN:+-H "Authorization: Bearer ${GITHUB_TOKEN}"} \
+        "$endpoint")"
+    python3 -c '
+import json, sys, re
+pattern = sys.argv[1]
+d = json.load(sys.stdin)
+tag = d.get("tag_name", "")
+for a in d.get("assets", []):
+    name = a.get("name", "")
+    url = a.get("browser_download_url", "")
+    if re.search(pattern, name) and url:
+        print(url)
+        print(tag)
+        sys.exit(0)
+print(f"no asset matching {pattern!r} in {tag!r}", file=sys.stderr)
+sys.exit(1)
+' "$pattern" <<<"$json"
 }
 
 write_desktop_entry() {
@@ -49,12 +77,25 @@ write_desktop_entry() {
     chmod 0644 "$DESKTOP_DIR/$id.desktop"
 }
 
-while IFS=$'\t' read -r id name url sha categories comment args wmclass mime; do
+while IFS=$'\t' read -r id name repo version pattern sha categories comment args wmclass mime _; do
     case "$id" in
         ''|'#'*) continue ;;
     esac
-    echo "===> AppImage: $name ($id)"
-    fetch_verified "$url" "$APPIMAGE_DIR/$id.AppImage" "$sha"
+    url=""
+    resolved_tag="$version"
+    if [ -n "${repo:-}" ] && [ -n "${pattern:-}" ]; then
+        echo "===> AppImage: $name ($id) [$repo@$version]"
+        mapfile -t resolved < <(resolve_github_asset "$repo" "$version" "$pattern")
+        url="${resolved[0]:-}"
+        resolved_tag="${resolved[1]:-$version}"
+        [ -n "$url" ] || { echo "Impossibile risolvere asset per $id"; exit 1; }
+        echo "    release $resolved_tag: $url"
+    else
+        # Compatibilita' col vecchio formato: repo contiene gia' l'URL completo.
+        url="$repo"
+        echo "===> AppImage: $name ($id)"
+    fi
+    fetch_verified "$url" "$APPIMAGE_DIR/$id.AppImage" "${sha:-}"
     chmod 0755 "$APPIMAGE_DIR/$id.AppImage"
     write_desktop_entry "$id" "$name" "$categories" "$comment" "$args" "$wmclass" "$mime"
     if [ -f "/ctx/appimages/icons/$id.png" ]; then
