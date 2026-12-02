@@ -20,6 +20,9 @@ mkdir -p "$APPIMAGE_DIR" "$ICON_DIR" "$DESKTOP_DIR"
 fetch_verified() {
     local url="$1" out="$2" sha="$3"
     curl -fL --retry 3 --retry-delay 2 -o "$out.part" "$url"
+    sha="${sha//$'\r'/}"
+    sha="${sha#"${sha%%[![:space:]]*}"}"
+    sha="${sha%"${sha##*[![:space:]]}"}"
     if [ -n "$sha" ]; then
         printf '%s  %s\n' "$sha" "$out.part" | sha256sum -c -
     else
@@ -86,6 +89,7 @@ while IFS=$'\t' read -r id name repo version pattern sha categories comment args
     esac
     url=""
     resolved_tag="$version"
+    sha="${sha:-}"; sha="${sha//$'\r'/}"; sha="${sha#"${sha%%[![:space:]]*}"}"; sha="${sha%"${sha##*[![:space:]]}"}"
     if [ -n "${repo:-}" ] && [ -n "${pattern:-}" ]; then
         echo "===> AppImage: $name ($id) [$repo@$version]"
         mapfile -t resolved < <(resolve_github_asset "$repo" "$version" "$pattern")
