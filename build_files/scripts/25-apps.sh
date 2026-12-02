@@ -83,16 +83,30 @@ write_desktop_entry() {
     chmod 0644 "$DESKTOP_DIR/$id.desktop"
 }
 
-while IFS=$'\t' read -r id name repo version pattern sha categories comment args wmclass mime _; do
-    case "$id" in
+while IFS= read -r manifest_line; do
+    case "$manifest_line" in
         ''|'#'*) continue ;;
     esac
+    # Split esplicito su TAB: IFS=$'\t' comprime i campi vuoti consecutivi
+    # (lo sha vuoto con version=latest faceva slittare tutti i campi successivi).
+    mapfile -d '' -t fields < <(
+        python3 -c 'import sys; line=sys.stdin.readline().rstrip("\r\n"); sys.stdout.buffer.write(b"\0".join(x.encode() for x in line.split("\t"))+b"\0")' <<<"$manifest_line"
+    )
+    id="${fields[0]:-}"; name="${fields[1]:-}"; repo="${fields[2]:-}"; version="${fields[3]:-}"
+    pattern="${fields[4]:-}"; sha="${fields[5]:-}"; categories="${fields[6]:-}"
+    comment="${fields[7]:-}"; args="${fields[8]:-}"; wmclass="${fields[9]:-}"; mime="${fields[10]:-}"
+
     url=""
     resolved_tag="$version"
-    sha="${sha:-}"; sha="${sha//$'\r'/}"; sha="${sha#"${sha%%[![:space:]]*}"}"; sha="${sha%"${sha##*[![:space:]]}"}"
+    sha="${sha//$'\r'/}"; sha="${sha#"${sha%%[![:space:]]*}"}"; sha="${sha%"${sha##*[![:space:]]}"}"
     if [ -n "${repo:-}" ] && [ -n "${pattern:-}" ]; then
         echo "===> AppImage: $name ($id) [$repo@$version]"
-        mapfile -t resolved < <(resolve_github_asset "$repo" "$version" "$pattern")
+        resolved_file="$(mktemp)"
+        resolve_github_asset "$repo" "$version" "$pattern" > "$resolved_file" || {
+            cat "$resolved_file" >&2; rm -f "$resolved_file"; exit 1;
+        }
+        mapfile -t resolved < "$resolved_file"
+        rm -f "$resolved_file"
         url="${resolved[0]:-}"
         resolved_tag="${resolved[1]:-$version}"
         [ -n "$url" ] || { echo "Impossibile risolvere asset per $id"; exit 1; }
