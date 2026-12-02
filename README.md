@@ -292,6 +292,22 @@ copiate in `/etc/skel`; il servizio `dotfiles-setup` le porta nell'home al primo
 login. Include niri/DMS, kitty, ghostty, fish, GTK/Qt, mpv, btop, cava,
 qBittorrent, superfile, Code, temi e font Inter Variable.
 
+### Aggiornamenti bootc
+AppImage, CLI, RPM e voci desktop vivono in `/usr` e vengono sostituiti
+dall'immagine durante `bootc upgrade`. Flatpak e configurazioni utente vivono
+in `/var` e nella home, che persistono: per questo esistono due helper
+versionati:
+
+- `/usr/libexec/mardock/sync-flatpaks.sh` confronta l'hash della lista flatpak
+  e degli override con `/var/lib/mardock/flatpak-state.sha256` e riesegue
+  l'installazione solo quando la lista cambia (`--or-update`).
+- `/usr/libexec/mardock/sync-dotfiles.sh` confronta
+  `/usr/share/mardock/skel-manifest.sha256` con la copia locale. Copia i file
+  nuovi, aggiorna quelli invariati dall'utente e lascia intatte le
+  personalizzazioni. Il servizio utente `dotfiles-setup` lo esegue a ogni
+  login, in modo che le nuove configurazioni arrivino anche agli utenti già
+  esistenti.
+
 ### Volutamente esclusi
 - JDK e SDK/toolchain di linguaggio (Java, Rust, .NET, ecc.): installabili a
   parte.

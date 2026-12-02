@@ -36,14 +36,7 @@ After=graphical-session-pre.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bash -c '\
-  FLAG="%h/.local/share/dotfiles-setup"; \
-  if [ ! -f "$FLAG" ]; then \
-    mkdir -p "%h/.config" "%h/.local/share"; \
-    cp -rn /etc/skel/. "%h/"; \
-    touch "$FLAG"; \
-  fi; \
-  systemctl --user enable mpv-mpris.service 2>/dev/null || true'
+ExecStart=/usr/bin/bash -c '/usr/libexec/mardock/sync-dotfiles.sh; systemctl --user enable mpv-mpris.service 2>/dev/null || true'
 
 [Install]
 WantedBy=graphical-session.target
@@ -107,39 +100,31 @@ if [ -d /ctx/dot_home ]; then
     cp -rf /ctx/dot_home/. /etc/skel/
 fi
 
-# Helper utente (MPRIS mpv, visualizzatore wallpaper DMS)
-mkdir -p /usr/libexec/mardock
+# Helper utente (MPRIS mpv, visualizzatore wallpaper DMS, sync config/flatpak)
+mkdir -p /usr/libexec/mardock /usr/share/mardock
 install -m 0755 /ctx/bin/mpv_mpris.py /usr/libexec/mardock/mpv_mpris.py
 install -m 0755 /ctx/bin/dms-wallpaper-viz-producer /usr/libexec/mardock/dms-wallpaper-viz-producer
+install -m 0755 /ctx/bin/sync-dotfiles.sh /usr/libexec/mardock/sync-dotfiles.sh
+install -m 0755 /ctx/bin/sync-flatpaks.sh /usr/libexec/mardock/sync-flatpaks.sh
 
-# Provisioning Flatpak
+# Manifesto delle configurazioni dell'immagine: usato da sync-dotfiles.sh per
+# capire quali file aggiornare senza sovrascrivere le modifiche dell'utente.
+(cd /etc/skel && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
+    > /usr/share/mardock/skel-manifest.sha256
+chmod 0644 /usr/share/mardock/skel-manifest.sha256
+
+# Provisioning Flatpak (idempotente e sensibile alla versione dell'immagine)
 cat > /usr/lib/systemd/system/flatpak-provisioning.service << 'UNIT'
 [Unit]
-Description=Install system Flatpaks on first boot
+Description=Keep system Flatpaks in sync with the image
 After=network-online.target
 Wants=network-online.target
-ConditionPathExists=!/var/lib/flatpak-provisioning.done
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/bash -c '\
-  flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; \
-  for app in \
-    com.bambulab.BambuStudio \
-    com.github.tchx84.Flatseal \
-    com.google.Chrome \
-    com.usebottles.bottles \
-    info.febvre.Komikku \
-    io.podman_desktop.PodmanDesktop \
-    net.epson.epsonscan2 \
-    org.gnome.Loupe; do \
-    flatpak install --noninteractive --or-update flathub "$app" || true; \
-  done; \
-  mkdir -p /var/lib/flatpak/overrides; \
-  printf "%s\n" "[Context]" "filesystems=xdg-config/gtk-3.0:ro;xdg-config/gtk-4.0:ro;~/.themes;~/.icons;xdg-data/icons" > /var/lib/flatpak/overrides/global; \
-  printf "%s\n" "[Context]" "filesystems=home" > /var/lib/flatpak/overrides/com.usebottles.bottles; \
-  touch /var/lib/flatpak-provisioning.done'
+TimeoutStartSec=0
+ExecStart=/usr/libexec/mardock/sync-flatpaks.sh
 
 [Install]
 WantedBy=multi-user.target
