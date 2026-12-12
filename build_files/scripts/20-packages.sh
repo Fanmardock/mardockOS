@@ -46,12 +46,32 @@ rum install -y \
     zenity \
     ddcutil \
     adw-gtk3-theme \
-    qt6ct \
     libnotify \
     power-profiles-daemon \
     libva-utils \
     clinfo \
     vulkan-tools
+
+## ==========================================
+## 2a. QT6CT: INSTALLAZIONE TOLLERANTE AI CONFLITTI UPSTREAM
+## ==========================================
+# qt6ct arriva dal repo RakuOS, che a volte lo ricompila contro una Qt piu'
+# recente di quella fornita dall'immagine base (es. Qt 6.12 contro Qt 6.11):
+# in quel caso la risoluzione delle dipendenze fallisce e blocca tutto il build
+# anche se il resto dell'immagine e' installabile.
+# Lo installiamo quindi fuori dal gruppo principale, in ordine di preferenza,
+# senza mai fermare il build:
+#   1) repo RakuOS, versione allineata al resto dell'immagine;
+#   2) repo Fedora (stessa Qt dell'immagine base), escludendo rakuos*;
+#   3) nessuno dei due: avviso e si continua. La configurazione in
+#      dot_config/qt6ct resta valida e torna attiva appena qt6ct e'
+#      installabile di nuovo.
+if ! rum install -y qt6ct; then
+    echo "AVVISO: qt6ct non risolvibile dai repo RakuOS, provo il pacchetto Fedora."
+    if ! rum install -y --disablerepo='rakuos*' qt6ct; then
+        echo "AVVISO: qt6ct non installato (Qt non allineata upstream): pacchetto saltato, il build continua."
+    fi
+fi
 
 ## ==========================================
 ## 2b. XPADNEO: modulo firmato RakuOS
@@ -152,8 +172,18 @@ if [ -f /ctx/rpms/epson-inkjet-printer-escpr2.rpm ]; then
     rum install -y --nogpgcheck /ctx/rpms/epson-inkjet-printer-escpr2.rpm
 fi
 
-# MEGAcmd (client/shell MEGA), pinnato alla release upstream corrente.
-rum install -y --nogpgcheck "https://mega.nz/linux/repo/Fedora_$(rpm -E %fedora)/x86_64/megacmd-2.7.1-1.1.x86_64.rpm"
+# MEGAcmd (client/shell MEGA). Il repo MEGA e' una cartella di file, non un
+# repo dnf: non ha repodata, quindi il pacchetto si scarica per URL. Un NVR
+# pinnato sparisce a ogni release (404 e build fermo), percio' la versione si
+# ricava dall'elenco della cartella Fedora corrispondente.
+MEGACMD_BASE="https://mega.nz/linux/repo/Fedora_$(rpm -E %fedora)/x86_64"
+MEGACMD_RPM=$(curl -fsSL "${MEGACMD_BASE}/" \
+    | grep -oE 'megacmd-[0-9][^"<> ]*\.x86_64\.rpm' | sort -uV | tail -1 || true)
+if [ -n "$MEGACMD_RPM" ]; then
+    rum install -y --nogpgcheck "${MEGACMD_BASE}/${MEGACMD_RPM}"
+else
+    echo "AVVISO: megacmd non presente nel repo MEGA per Fedora $(rpm -E %fedora): pacchetto saltato."
+fi
 
 # Docker Desktop: RPM ufficiale scaricato in build (416 MB, non versionabile
 # in git). URL ufficiale con build number pinnato.
