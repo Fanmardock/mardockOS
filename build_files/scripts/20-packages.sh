@@ -46,12 +46,32 @@ rum install -y \
     zenity \
     ddcutil \
     adw-gtk3-theme \
-    qt6ct \
     libnotify \
     power-profiles-daemon \
     libva-utils \
     clinfo \
     vulkan-tools
+
+## ==========================================
+## 2a. QT6CT: INSTALLAZIONE TOLLERANTE AI CONFLITTI UPSTREAM
+## ==========================================
+# qt6ct arriva dal repo RakuOS, che a volte lo ricompila contro una Qt piu'
+# recente di quella fornita dall'immagine base (es. Qt 6.12 contro Qt 6.11):
+# in quel caso la risoluzione delle dipendenze fallisce e blocca tutto il build
+# anche se il resto dell'immagine e' installabile.
+# Lo installiamo quindi fuori dal gruppo principale, in ordine di preferenza,
+# senza mai fermare il build:
+#   1) repo RakuOS, versione allineata al resto dell'immagine;
+#   2) repo Fedora (stessa Qt dell'immagine base), escludendo rakuos*;
+#   3) nessuno dei due: avviso e si continua. La configurazione in
+#      dot_config/qt6ct resta valida e torna attiva appena qt6ct e'
+#      installabile di nuovo.
+if ! rum install -y qt6ct; then
+    echo "AVVISO: qt6ct non risolvibile dai repo RakuOS, provo il pacchetto Fedora."
+    if ! rum install -y --disablerepo='rakuos*' qt6ct; then
+        echo "AVVISO: qt6ct non installato (Qt non allineata upstream): pacchetto saltato, il build continua."
+    fi
+fi
 
 ## ==========================================
 ## 2b. XPADNEO: modulo firmato RakuOS
