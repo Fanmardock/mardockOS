@@ -172,8 +172,18 @@ if [ -f /ctx/rpms/epson-inkjet-printer-escpr2.rpm ]; then
     rum install -y --nogpgcheck /ctx/rpms/epson-inkjet-printer-escpr2.rpm
 fi
 
-# MEGAcmd (client/shell MEGA), pinnato alla release upstream corrente.
-rum install -y --nogpgcheck "https://mega.nz/linux/repo/Fedora_$(rpm -E %fedora)/x86_64/megacmd-2.7.1-1.1.x86_64.rpm"
+# MEGAcmd (client/shell MEGA). Il repo MEGA e' una cartella di file, non un
+# repo dnf: non ha repodata, quindi il pacchetto si scarica per URL. Un NVR
+# pinnato sparisce a ogni release (404 e build fermo), percio' la versione si
+# ricava dall'elenco della cartella Fedora corrispondente.
+MEGACMD_BASE="https://mega.nz/linux/repo/Fedora_$(rpm -E %fedora)/x86_64"
+MEGACMD_RPM=$(curl -fsSL "${MEGACMD_BASE}/" \
+    | grep -oE 'megacmd-[0-9][^"<> ]*\.x86_64\.rpm' | sort -uV | tail -1 || true)
+if [ -n "$MEGACMD_RPM" ]; then
+    rum install -y --nogpgcheck "${MEGACMD_BASE}/${MEGACMD_RPM}"
+else
+    echo "AVVISO: megacmd non presente nel repo MEGA per Fedora $(rpm -E %fedora): pacchetto saltato."
+fi
 
 # Docker Desktop: RPM ufficiale scaricato in build (416 MB, non versionabile
 # in git). URL ufficiale con build number pinnato.
