@@ -30,15 +30,17 @@ if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
 fi
 
 # Opera (opera-stable).
-if [ ! -f /etc/yum.repos.d/opera.repo ]; then
-    rpm --import https://rpm.opera.com/rpmrepo.key
-    cat > /etc/yum.repos.d/opera.repo << 'EOF'
+# repo_gpgcheck=0: Opera ha avuto rotture della firma repomd.xml (BAD signature
+# con la chiave 2025); manteniamo gpgcheck=1 così i pacchetti RPM restano
+# verificati con rpmrepo.key.
+rpm --import https://rpm.opera.com/rpmrepo.key
+cat > /etc/yum.repos.d/opera.repo << 'EOF'
 [opera]
 name=Opera packages
 type=rpm-md
 baseurl=https://rpm.opera.com/rpm
 gpgcheck=1
+repo_gpgcheck=0
 gpgkey=https://rpm.opera.com/rpmrepo.key
 enabled=1
 EOF
-fi
