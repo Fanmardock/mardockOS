@@ -1,0 +1,3 @@
+# Parametri specifici del PC AMD (GPU Radeon, CPU AMD).
+# Copiati solo nella build AMD da Containerfile.amd.
+kargs = ["amdgpu.ppfeaturemask=0xFFF7FFFF", "clearcpuid=514", "amdgpu.vm_update_mode=3", "pcie_aspm.policy=performance", "amdgpu.gttsize=12288", "ttm.pages_limit=3145728"]

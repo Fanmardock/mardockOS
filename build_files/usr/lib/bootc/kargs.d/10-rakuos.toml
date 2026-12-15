@@ -1,1 +1,2 @@
-kargs = ["amdgpu.ppfeaturemask=0xFFF7FFFF", "clearcpuid=514", "intel_iommu=on", "iommu.passthrough=0", "iommu.strict=1", "sysctl.kernel.kexec_load_disabled=1", "amdgpu.vm_update_mode=3", "lockdown=none", "module.sig_enforce=0", "pcie_aspm.policy=performance", "amdgpu.gttsize=12288", "ttm.pages_limit=3145728"]
+# Parametri comuni a tutte le build (PC AMD e portatile Intel).
+kargs = ["sysctl.kernel.kexec_load_disabled=1", "lockdown=none", "module.sig_enforce=0"]

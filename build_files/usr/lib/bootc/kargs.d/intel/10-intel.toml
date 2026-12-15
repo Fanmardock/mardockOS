@@ -1,0 +1,3 @@
+# Parametri specifici del portatile Intel (virtualizzazione IOMMU).
+# Copiati solo nella build intel da Containerfile.
+kargs = ["intel_iommu=on", "iommu.passthrough=0", "iommu.strict=1"]

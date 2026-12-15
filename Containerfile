@@ -35,6 +35,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 
 # Install after build scripts so this configuration cannot be overwritten by them.
 COPY --from=ctx /usr/lib/bootc/kargs.d/10-rakuos.toml /usr/lib/bootc/kargs.d/10-rakuos.toml
+COPY --from=ctx /usr/lib/bootc/kargs.d/intel/10-intel.toml /usr/lib/bootc/kargs.d/10-intel.toml
 
 # bootc lint rejects stale runtime state; keep the cleanup narrow and safe.
 # We only delete the known gluster runtime dir and any broken chcon symlinks,
