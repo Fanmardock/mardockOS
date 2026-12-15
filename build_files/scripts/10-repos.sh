@@ -29,7 +29,7 @@ if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
         -o /etc/yum.repos.d/docker-ce.repo
 fi
 
-# Opera (opera-stable): NON aggiungiamo il repo yum.
+# Opera (opera-gx-stable): NON aggiungiamo il repo yum.
 # Il repodata Opera è stato intermittentemente rotto (firma BAD, poi blob 404),
 # e questo fa fallire il refresh metadata di rum/dnf. Installiamo il pacchetto
 # direttamente dall'URL RPM in 20-packages.sh; importiamo comunque la chiave
