@@ -149,7 +149,7 @@ rum install -y --skip-broken --skip-unavailable \
     qt5-qtbase-gui \
     steam \
     kexec-tools \
-    opera-stable \
+    # opera-stable: installato sotto da URL RPM (repo Opera instabile, no yum repo)
     qbittorrent \
     direnv \
     dux-files \
@@ -157,6 +157,24 @@ rum install -y --skip-broken --skip-unavailable \
     cpuid \
     zenity \
     tesseract
+
+# Opera (opera-stable): installazione diretta da URL RPM, senza repo yum.
+# (Il repodata Opera ha avuto firma BAD e poi blob 404, rompendo rum upgrade.)
+OPERA_RPM_URL=$(curl -fsSL https://rpm.opera.com/rpm/ \
+    | grep -oE 'href="opera_stable-[^"]+-linux-release-x64-signed\.rpm"' \
+    | sed -E 's/.*href="([^"]+)".*/\1/' \
+    | sort -V | tail -n1)
+if [ -z "${OPERA_RPM_URL}" ]; then
+    echo "ERRORE: impossibile determinare l'URL RPM di opera-stable" >&2
+    exit 1
+fi
+case "${OPERA_RPM_URL}" in
+    http*) : ;;
+    /*) OPERA_RPM_URL="https://rpm.opera.com${OPERA_RPM_URL}" ;;
+    *) OPERA_RPM_URL="https://rpm.opera.com/rpm/${OPERA_RPM_URL}" ;;
+esac
+echo "===> Installazione Opera da ${OPERA_RPM_URL}"
+rum install -y "${OPERA_RPM_URL}"
 
 # Docker: CLI + engine runtime + plugin. Il motore grafico Docker Desktop
 # arriva dal pacchetto ufficiale piu' sotto; docker-ce (engine duplicato) non

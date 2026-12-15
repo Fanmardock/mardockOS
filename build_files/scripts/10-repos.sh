@@ -29,18 +29,10 @@ if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
         -o /etc/yum.repos.d/docker-ce.repo
 fi
 
-# Opera (opera-stable).
-# repo_gpgcheck=0: Opera ha avuto rotture della firma repomd.xml (BAD signature
-# con la chiave 2025); manteniamo gpgcheck=1 così i pacchetti RPM restano
-# verificati con rpmrepo.key.
+# Opera (opera-stable): NON aggiungiamo il repo yum.
+# Il repodata Opera è stato intermittentemente rotto (firma BAD, poi blob 404),
+# e questo fa fallire il refresh metadata di rum/dnf. Installiamo il pacchetto
+# direttamente dall'URL RPM in 20-packages.sh; importiamo comunque la chiave
+# per la verifica della firma del pacchetto.
 rpm --import https://rpm.opera.com/rpmrepo.key
-cat > /etc/yum.repos.d/opera.repo << 'EOF'
-[opera]
-name=Opera packages
-type=rpm-md
-baseurl=https://rpm.opera.com/rpm
-gpgcheck=1
-repo_gpgcheck=0
-gpgkey=https://rpm.opera.com/rpmrepo.key
-enabled=1
-EOF
+rm -f /etc/yum.repos.d/opera.repo
