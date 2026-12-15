@@ -149,7 +149,6 @@ rum install -y --skip-broken --skip-unavailable \
     qt5-qtbase-gui \
     steam \
     kexec-tools \
-    # opera-gx-stable: installato sotto da URL RPM (repo Opera instabile, no yum repo)
     qbittorrent \
     direnv \
     dux-files \
