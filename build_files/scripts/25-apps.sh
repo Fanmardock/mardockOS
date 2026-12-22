@@ -19,7 +19,7 @@ mkdir -p "$APPIMAGE_DIR" "$ICON_DIR" "$DESKTOP_DIR"
 
 fetch_verified() {
     local url="$1" out="$2" sha="$3"
-    curl -fL --retry 3 --retry-delay 2 -o "$out.part" "$url"
+    curl -fL --connect-timeout 15 --retry 5 --retry-delay 5 --retry-all-errors -o "$out.part" "$url"
     sha="${sha//$'\r'/}"
     sha="${sha#"${sha%%[![:space:]]*}"}"
     sha="${sha%"${sha##*[![:space:]]}"}"
@@ -43,10 +43,26 @@ resolve_github_asset() {
     if [ -z "$token" ] && [ -s /run/secrets/github_token ]; then
         token="$(tr -d '\n' < /run/secrets/github_token)"
     fi
-    json="$(curl -fsSL --retry 3 --retry-delay 2 \
-        -H "Accept: application/vnd.github+json" \
-        ${token:+-H "Authorization: Bearer ${token}"} \
-        "$endpoint")"
+    local -a curl_args=(
+        -fsSL
+        --connect-timeout 15
+        --max-time 60
+        --retry 5
+        --retry-delay 5
+        --retry-all-errors
+        -H "Accept: application/vnd.github+json"
+    )
+    if [ -n "$token" ]; then
+        curl_args+=(-H "Authorization: Bearer ${token}")
+    fi
+    if ! json="$(curl "${curl_args[@]}" "$endpoint")"; then
+        echo "Errore nella richiesta GitHub API per ${repo}@${version}: ${endpoint}" >&2
+        return 1
+    fi
+    if [ -z "$json" ]; then
+        echo "Risposta vuota da GitHub API per ${repo}@${version}: ${endpoint}" >&2
+        return 1
+    fi
     python3 -c '
 import json, sys, re
 pattern = sys.argv[1]
@@ -56,8 +72,12 @@ for a in d.get("assets", []):
     name = a.get("name", "")
     url = a.get("browser_download_url", "")
     if re.search(pattern, name) and url:
+        digest = a.get("digest") or ""
+        if digest.startswith("sha256:"):
+            digest = digest.split(":", 1)[1]
         print(url)
         print(tag)
+        print(digest)
         sys.exit(0)
 print(f"no asset matching {pattern!r} in {tag!r}", file=sys.stderr)
 sys.exit(1)
@@ -125,58 +145,86 @@ while IFS= read -r manifest_line; do
 done < "$APPIMAGE_MANIFEST"
 
 ## ==========================================
-## STRUMENTI CLI (binari upstream, versioni pinnate)
+## STRUMENTI CLI (binari upstream, ultima release stabile)
 ## ==========================================
 # Sono installati in /usr/bin perche' servono a tutti gli utenti. Gli
 # aggiornamenti automatici in-place non possono scrivere /usr: si aggiornano
-# ricostruendo l'immagine.
+# ad ogni build dell'immagine risolvendo la release stabile piu' recente.
 
-install_tarball_bin() {
-    local url="$1" sha="$2" member="$3" dest="$4"
-    local tmp
+install_github_tarball_bin() {
+    local repo="$1" pattern="$2" member_regex="$3" dest="$4"
+    local resolved_file url tag sha tmp member
+    local -a resolved members
+    resolved_file="$(mktemp)"
+    resolve_github_asset "$repo" "latest" "$pattern" > "$resolved_file" || {
+        cat "$resolved_file" >&2; rm -f "$resolved_file"; return 1;
+    }
+    mapfile -t resolved < "$resolved_file"
+    rm -f "$resolved_file"
+    url="${resolved[0]:-}"
+    tag="${resolved[1]:-}"
+    sha="${resolved[2]:-}"
+    [ -n "$url" ] || { echo "Impossibile risolvere asset per $repo" >&2; return 1; }
+    echo "    release ${tag}: ${url}"
+
     tmp="$(mktemp -d)"
-    curl -fL --retry 3 --retry-delay 2 -o "$tmp/pkg.tar.gz" "$url"
-    printf '%s  %s\n' "$sha" "$tmp/pkg.tar.gz" | sha256sum -c -
+    curl -fL --connect-timeout 15 --retry 5 --retry-delay 5 --retry-all-errors -o "$tmp/pkg.tar.gz" "$url"
+    if [ -n "$sha" ]; then
+        printf '%s  %s\n' "$sha" "$tmp/pkg.tar.gz" | sha256sum -c -
+    else
+        echo "===> CLI: no sha digest from GitHub API for $(basename "$dest"), using downloaded file"
+    fi
+    mapfile -t members < <(tar -tzf "$tmp/pkg.tar.gz" | grep -E "$member_regex" || true)
+    member="${members[0]:-}"
+    [ -n "$member" ] || { echo "Membro matching '$member_regex' non trovato in $url" >&2; rm -rf "$tmp"; return 1; }
     tar -xzf "$tmp/pkg.tar.gz" -C "$tmp" "$member"
     install -m 0755 "$tmp/$member" "$dest"
     rm -rf "$tmp"
 }
 
 echo "===> CLI: gh"
-install_tarball_bin \
-    "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz" \
-    "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033" \
-    "gh_2.106.0_linux_amd64/bin/gh" \
+install_github_tarball_bin \
+    "cli/cli" \
+    "^gh_.*_linux_amd64\.tar\.gz$" \
+    "(^|/)bin/gh$" \
     "/usr/bin/gh"
 
 echo "===> CLI: zoxide"
-install_tarball_bin \
-    "https://github.com/ajeetdsouza/zoxide/releases/download/v0.10.0/zoxide-0.10.0-x86_64-unknown-linux-musl.tar.gz" \
-    "2d93385b99f3e82cf2701609a1bffcad863fbeb75aa3fe7eb6be4d29be68b1ae" \
-    "zoxide" \
+install_github_tarball_bin \
+    "ajeetdsouza/zoxide" \
+    "^zoxide-.*-x86_64-unknown-linux-musl\.tar\.gz$" \
+    "^(\./)?zoxide$" \
     "/usr/bin/zoxide"
 
 echo "===> CLI: uv"
-install_tarball_bin \
-    "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-x86_64-unknown-linux-gnu.tar.gz" \
-    "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f" \
-    "uv-x86_64-unknown-linux-gnu/uv" \
+install_github_tarball_bin \
+    "astral-sh/uv" \
+    "^uv-x86_64-unknown-linux-gnu\.tar\.gz$" \
+    "(^|/)uv$" \
     "/usr/bin/uv"
 ln -sf uv /usr/bin/uvx
 
 echo "===> CLI: superfile (spf)"
-install_tarball_bin \
-    "https://github.com/yorukot/superfile/releases/download/v1.6.0/superfile-linux-v1.6.0-amd64.tar.gz" \
-    "d45b0e95072629a6aa7983a84eedca9cd7a98861e67ef91be1415496e3dda309" \
-    "./dist/superfile-linux-v1.6.0-amd64/spf" \
+install_github_tarball_bin \
+    "yorukot/superfile" \
+    "^superfile-linux-.*-amd64\.tar\.gz$" \
+    "(^|/)spf$" \
     "/usr/bin/spf"
 
 echo "===> CLI: kubectl"
+kubectl_ver="$(curl -fsSL --connect-timeout 15 --max-time 60 --retry 5 --retry-delay 5 --retry-all-errors \
+    "https://dl.k8s.io/release/stable.txt" | tr -d '[:space:]')"
+[[ "$kubectl_ver" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    echo "Versione kubectl non valida: '$kubectl_ver'" >&2; exit 1;
+}
+echo "    release ${kubectl_ver}: https://dl.k8s.io/release/${kubectl_ver}/bin/linux/amd64/kubectl"
 tmpk="$(mktemp)"
-curl -fL --retry 3 --retry-delay 2 -o "$tmpk" \
-    "https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl"
-printf '%s  %s\n' \
-    "c04487523e7aa7d1493f7808174c899db93d7a9cf57531420cd76b9bd415f8f4" "$tmpk" | sha256sum -c -
+curl -fL --connect-timeout 15 --retry 5 --retry-delay 5 --retry-all-errors -o "$tmpk" \
+    "https://dl.k8s.io/release/${kubectl_ver}/bin/linux/amd64/kubectl"
+kubectl_sha="$(curl -fsSL --connect-timeout 15 --max-time 60 --retry 5 --retry-delay 5 --retry-all-errors \
+    "https://dl.k8s.io/release/${kubectl_ver}/bin/linux/amd64/kubectl.sha256" | tr -d '[:space:]')"
+[ -n "$kubectl_sha" ] || { echo "Checksum sha256 vuoto per kubectl ${kubectl_ver}" >&2; rm -f "$tmpk"; exit 1; }
+printf '%s  %s\n' "$kubectl_sha" "$tmpk" | sha256sum -c -
 install -m 0755 "$tmpk" /usr/bin/kubectl
 rm -f "$tmpk"
 
