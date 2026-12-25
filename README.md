@@ -251,7 +251,7 @@ Runs shfmt on all Bash scripts.
 
 ## Additional resources
 
-Per i driver out-of-tree seguire il modello RakuOS: i moduli vengono costruiti e firmati da RakuOS e distribuiti come pacchetti `rakuos-kmod-*`, non compilati nell'immagine con akmods/DKMS. mardockOS installa `rakuos-kmod-xpadneo` dal repo Terra. Vedi [Drivers and Secure Boot](https://rakuos.org/documentation/drivers-and-secure-boot).
+Per i driver out-of-tree seguire il modello RakuOS: i moduli vengono costruiti e firmati da RakuOS e distribuiti come pacchetti `rakuos-kmod-*`, non compilati nell'immagine con akmods/DKMS. Se non è già nell'immagine base, mardockOS installa `rakuos-kmod-xpadneo` dal repo RakuOS (`rakuos-v3`), abilitando Terra solo per quel comando perché serve il metapacchetto `xpadneo`. L'installazione è best-effort. Vedi [Drivers and Secure Boot](https://rakuos.org/documentation/drivers-and-secure-boot).
 
 ## Community Examples
 

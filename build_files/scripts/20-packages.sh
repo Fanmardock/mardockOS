@@ -74,43 +74,46 @@ if ! rum install -y qt6ct; then
 fi
 
 ## ==========================================
-## 2b. XPADNEO: modulo firmato RakuOS
+## 2b. XPADNEO: modulo firmato RakuOS (best-effort)
 ## ==========================================
-# RakuOS non compila i driver out-of-tree dentro l'immagine: i moduli sono
-# costruiti e firmati da RakuOS e pubblicati come pacchetti rakuos-kmod-*.
-# rum installa automaticamente il build corretto per il kernel dell'immagine
-# (label org.rakuos.kernel.release), quindi:
-#   - non usare uname -r: è il kernel del runner, non quello dell'immagine
-#   - non installare kernel-devel, akmods, dkms, gcc o make
-#   - non ricavare la versione del kernel dal nome di un pacchetto devel
-#   - non lanciare akmods --force --rebuild --kernels ...
+# RakuOS costruisce e firma i moduli out-of-tree e li pubblica come
+# rakuos-kmod-* nel repo RakuOS (rakuos-v3, già abilitato nell'immagine).
+# rakuos-kmod-xpadneo dipende dal metapacchetto xpadneo, fornito da Terra
+# (disabilitato di default): Terra si abilita solo per questo comando con
+# --enablerepo, senza modificare la configurazione dei repo dell'immagine.
 #
-# xpadneo richiede il repo Terra (il suo pacchetto fornisce
-# xpadneo-kmod-common). terra-release è nell'immagine base, ma il repo è
-# disabilitato di default.
+# Se il modulo è già presente nell'immagine base (pacchetto rakuos-kmod-xpadneo
+# o hid-xpadneo.ko in /usr/lib/modules), non si installa nulla.
+# L'installazione è best-effort: se Terra e RakuOS non sono allineati come
+# versione (es. "nothing provides xpadneo = 1:0.10.5"), si avvisa e il build
+# continua. Il driver arriva con una build successiva quando i repo si
+# riallineano.
+#
+# Non usare uname -r, akmods, dkms, kernel-devel o modprobe: in fase di build
+# agirebbero sul kernel del runner, non su quello dell'immagine.
 
-if ! rum repolist --all 2>/dev/null | awk '$1 == "terra" { found = 1 } END { exit !found }'; then
-    echo "FATAL: repo Terra assente dall'immagine base: impossibile installare rakuos-kmod-xpadneo."
-    rum repolist --all 2>/dev/null || true
-    exit 1
+XPADNEO_KMOD_PKG="rakuos-kmod-xpadneo"
+
+xpadneo_is_present() {
+    rpm -q "${XPADNEO_KMOD_PKG}" >/dev/null 2>&1 && return 0
+    [ -n "$(find /usr/lib/modules -iname 'hid-xpadneo.ko*' -print -quit 2>/dev/null)" ]
+}
+
+if xpadneo_is_present; then
+    echo "===> xpadneo: modulo già presente nell'immagine, skip installazione."
+else
+    if rum install -y --enablerepo=terra "${XPADNEO_KMOD_PKG}"; then
+        echo "===> xpadneo: kmod firmato RakuOS installato."
+    else
+        echo "AVVISO: ${XPADNEO_KMOD_PKG} non installabile (es. mismatch versione xpadneo Terra/RakuOS); skip, il build continua."
+    fi
 fi
 
-rum config-manager --set-enabled terra
-
-# Modulo firmato RakuOS per xpadneo. Nessun controllo "find /lib/modules/..."
-# e nessun modprobe: in fase di build agirebbero sul kernel del runner, non su
-# quello dell'immagine.
-# Best-effort: rakuos-kmod-xpadneo dipende da una versione esatta di xpadneo
-# (Terra). Quando Terra aggiorna xpadneo prima che RakuOS riallinei il kmod,
-# la risoluzione delle dipendenze fallisce (es. "nothing provides xpadneo = 1:0.10.5").
-# In quel caso non blocchiamo l'intera build: il driver arrivera' con la build
-# successiva appena i repo tornano allineati.
-if rum install -y rakuos-kmod-xpadneo; then
+# Carica hid-xpadneo al boot solo se il modulo è effettivamente presente:
+# non richiedere un modulo assente alla prossima build.
+if xpadneo_is_present; then
     mkdir -p /etc/modules-load.d/
     printf '%s\n' 'hid-xpadneo' > /etc/modules-load.d/xpadneo.conf
-    echo "===> xpadneo: kmod firmato RakuOS installato."
-else
-    echo "AVVISO: rakuos-kmod-xpadneo non installabile (mismatch versione xpadneo Terra/RakuOS); skip, il build continua."
 fi
 
 ## ==========================================
