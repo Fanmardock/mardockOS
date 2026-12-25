@@ -97,13 +97,21 @@ fi
 
 rum config-manager --set-enabled terra
 
-# Fail-fast: senza il modulo firmato l'immagine non è completa.
-# Nessun controllo "find /lib/modules/..." e nessun modprobe: in fase di build
-# agirebbero sul kernel del runner, non su quello dell'immagine.
-rum install -y rakuos-kmod-xpadneo
-
-mkdir -p /etc/modules-load.d/
-printf '%s\n' 'hid-xpadneo' > /etc/modules-load.d/xpadneo.conf
+# Modulo firmato RakuOS per xpadneo. Nessun controllo "find /lib/modules/..."
+# e nessun modprobe: in fase di build agirebbero sul kernel del runner, non su
+# quello dell'immagine.
+# Best-effort: rakuos-kmod-xpadneo dipende da una versione esatta di xpadneo
+# (Terra). Quando Terra aggiorna xpadneo prima che RakuOS riallinei il kmod,
+# la risoluzione delle dipendenze fallisce (es. "nothing provides xpadneo = 1:0.10.5").
+# In quel caso non blocchiamo l'intera build: il driver arrivera' con la build
+# successiva appena i repo tornano allineati.
+if rum install -y rakuos-kmod-xpadneo; then
+    mkdir -p /etc/modules-load.d/
+    printf '%s\n' 'hid-xpadneo' > /etc/modules-load.d/xpadneo.conf
+    echo "===> xpadneo: kmod firmato RakuOS installato."
+else
+    echo "AVVISO: rakuos-kmod-xpadneo non installabile (mismatch versione xpadneo Terra/RakuOS); skip, il build continua."
+fi
 
 ## ==========================================
 ## 3. APPLICAZIONI, UTILITY & XBOX DRIVERS
